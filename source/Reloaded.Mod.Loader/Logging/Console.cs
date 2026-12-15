@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging;
 
 public class Console
@@ -22,6 +24,8 @@ public class Console
     private List<LogMessage> _messages = new List<LogMessage>();
     private Logger _logger;
     private IConsoleProxy _consoleProxy;
+    private readonly object _encodingLock = new();
+    private bool _canSetEncoding;
 
     /* Default constructor */
 
@@ -42,6 +46,7 @@ public class Console
         _logger.WaitForConsoleInitFunc = WaitForConsoleInit;
         _logger.OnWriteLine += OnWriteLine;
         _logger.OnWrite     += OnWrite;
+        _logger.OnOutputEncodingChanged += OnOutputEncodingChanged;
 
         Task.Run(() =>
         {
@@ -51,6 +56,12 @@ public class Console
 
             _consoleCtrlDelegate = NotifyOnConsoleClose;
             Kernel32.SetConsoleCtrlHandler(_consoleCtrlDelegate, true);
+            lock (_encodingLock)
+            {
+                _canSetEncoding = true;
+                ApplyOutputEncoding(_logger.OutputEncoding);
+            }
+
             _consoleProxy.SetBackColor(_logger.BackgroundColor);
             _consoleProxy.SetForeColor(_logger.TextColor);
             _consoleProxy.Clear();
@@ -59,6 +70,25 @@ public class Console
 
             FlushQueuedMessages();
         });
+    }
+
+    private void OnOutputEncodingChanged(Encoding encoding)
+    {
+        // Not allocated yet: applied during init with the latest value.
+        lock (_encodingLock)
+        {
+            if (_canSetEncoding)
+                ApplyOutputEncoding(encoding);
+        }
+    }
+
+    private void ApplyOutputEncoding(Encoding encoding)
+    {
+        try { _consoleProxy.SetOutputEncoding(encoding); }
+        catch (Exception ex)
+        {
+            _logger.WriteLineAsync($"[Reloaded] Failed to set console output encoding to {encoding.WebName}: {ex.Message}", _logger.ColorWarning);
+        }
     }
 
     private void OnWrite(object sender, (string text, Color color) tuple)

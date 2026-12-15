@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging;
 
 public class Logger : ILogger
@@ -12,6 +14,25 @@ public class Logger : ILogger
     public event EventHandler<(string text, Color color)> OnWrite;
 
     public Action<CancellationToken> WaitForConsoleInitFunc;
+
+    /// <summary>
+    /// Executed when <see cref="OutputEncoding"/> changes.
+    /// </summary>
+    public event Action<Encoding> OnOutputEncodingChanged;
+
+    /// <inheritdoc />
+    public Encoding OutputEncoding
+    {
+        get => _outputEncoding;
+        set
+        {
+            _outputEncoding = value ?? throw new ArgumentNullException(nameof(value));
+            OnOutputEncodingChanged?.Invoke(value);
+        }
+    }
+
+    // No BOM, so nothing stray is written to the console.
+    private Encoding _outputEncoding = new UTF8Encoding(false);
 
     private BlockingCollection<LogMessage> _messages = new BlockingCollection<LogMessage>();
     private Thread _loggingThread;

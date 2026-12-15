@@ -1,3 +1,4 @@
+using System.Text;
 using Reloaded.Mod.Loader.Logging;
 
 namespace Reloaded.Mod.Loader.Tests.Loader;
@@ -88,5 +89,37 @@ public class LoggerTests
         // Assert
         Assert.True(shutdownReturned.Wait(TimeSpan.FromSeconds(5)));
         Assert.Equal(count, file.Count);
+    }
+
+    [Fact]
+    public void OutputEncoding_Defaults_To_Utf8_Without_Bom()
+    {
+        var logger = new Logger();
+
+        Assert.Equal(Encoding.UTF8.CodePage, logger.OutputEncoding.CodePage);
+        Assert.Empty(logger.OutputEncoding.GetPreamble());
+    }
+
+    [Fact]
+    public void OutputEncoding_Set_Raises_Changed()
+    {
+        // Arrange
+        Reloaded.Mod.Interfaces.ILogger logger = new Logger();
+        Encoding received = null;
+        ((Logger)logger).OnOutputEncodingChanged += e => received = e;
+
+        // Act: through the mod-facing interface.
+        logger.OutputEncoding = Encoding.Unicode;
+
+        // Assert
+        Assert.Same(Encoding.Unicode, logger.OutputEncoding);
+        Assert.Same(Encoding.Unicode, received);
+    }
+
+    [Fact]
+    public void OutputEncoding_Set_Null_Throws()
+    {
+        var logger = new Logger();
+        Assert.Throws<ArgumentNullException>(() => logger.OutputEncoding = null);
     }
 }
